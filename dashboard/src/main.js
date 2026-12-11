@@ -2,7 +2,7 @@ import * as Cesium from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import "./style.css";
 
-const API_BASE = "http://127.0.0.1:8000/api";
+const API_BASE = "/api";
 
 // INITIALIZE GLOBE
 const viewer = new Cesium.Viewer("cesiumContainer", {
