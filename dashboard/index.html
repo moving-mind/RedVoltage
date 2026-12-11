@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RedVoltage | Space Domain Awareness</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>REDVOLTAGE</h1>
+        <p>SPACE DOMAIN AWARENESS PLATFORM</p>
+      </div>
+      <div class="system-status">
+        <span class="status-dot"></span>
+        SYSTEM ONLINE
+      </div>
+    </header>
+
+    <main>
+      <section class="globe-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>ORBITAL SITUATIONAL VIEW</h2>
+            <p>3D Earth · Offline imagery · Bengaluru ground station</p>
+          </div>
+          <span class="live-label">GLOBE PREVIEW</span>
+        </div>
+
+        <div id="cesiumContainer"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

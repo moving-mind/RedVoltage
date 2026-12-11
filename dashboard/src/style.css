@@ -1,0 +1,99 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #080b12;
+  color: #e8edf5;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+}
+
+.topbar {
+  height: 80px;
+  padding: 0 30px;
+  background: #101622;
+  border-bottom: 1px solid #293343;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.topbar h1 {
+  color: #ff3030;
+  font-size: 24px;
+  letter-spacing: 3px;
+}
+
+.topbar p {
+  color: #8793a5;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-top: 5px;
+}
+
+.system-status {
+  color: #b7c2d0;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.status-dot {
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+  background: #32d583;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+
+main {
+  padding: 24px;
+}
+
+.globe-panel {
+  background: #101622;
+  border: 1px solid #293343;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.panel-heading {
+  height: 75px;
+  padding: 15px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.panel-heading h2 {
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.panel-heading p {
+  font-size: 12px;
+  color: #8793a5;
+  margin-top: 6px;
+}
+
+.live-label {
+  color: #ff5555;
+  border: 1px solid #803333;
+  padding: 7px 12px;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+#cesiumContainer {
+  width: 100%;
+  height: 650px;
+  background: #050810;
+}
+
+/* Hide Cesium branding controls we don't need in this preview. */
+.cesium-viewer-bottom {
+  display: none;
+}
