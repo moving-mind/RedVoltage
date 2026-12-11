@@ -1,0 +1,5 @@
+event_id,type,obj_a,obj_b,t_sec,true_miss_km,delta_v_ms
+0,CONJUNCTION,0,17,3600,0.48,0.0
+1,DECOY,2,18,2700,3.2,0.0
+2,DECOY,13,19,5400,6.5,0.0
+3,MANOEUVRE,1,-1,2400,0.0,2.0
