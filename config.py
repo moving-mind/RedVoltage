@@ -49,6 +49,7 @@ CLUTTER_PER_HOUR = 30
 
 SCREEN_RADIUS_KM = 1.0
 BASELINE_RULE_KM = 5.0
+CONJUNCTION_THRESHOLD_KM = 10.0
 
 
 # --------------------------------------------------
@@ -76,19 +77,22 @@ SENSORS = {
     "RADAR": {
         "range_sigma_m": 50.0,
         "angle_sigma_deg": 0.05,
-        "min_elevation_deg": 10.0,
+        "min_elev_deg": 10.0,
+        "detect_prob": 0.90,
     },
     "OPTICAL": {
         "angle_sigma_arcsec": 2.0,
-        "min_elevation_deg": 15.0,
+        "min_elev_deg": 15.0,
         "night_only": True,
+        "detect_prob": 0.90,
     },
     "LIDAR": {
         "range_sigma_m": 1.0,
-        "min_elevation_deg": 20.0,
+        "min_elev_deg": 20.0,
         "slot_s": LIDAR_SLOT_S,
         "targets_per_slot": 1,
         "missed_return_rate": 0.10,
+        "detect_prob": 0.90,
     },
 }
 
