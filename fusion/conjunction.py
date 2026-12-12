@@ -95,6 +95,13 @@ def screen_conjunctions(
             "State data contains NaN or infinite values"
         )
 
+    if states.duplicated(
+        subset=["t_sec", "object_id"]
+    ).any():
+        raise ValueError(
+            "Duplicate (t_sec, object_id) combinations found"
+        )
+
     results = []
 
     for t_sec, group in states.groupby("t_sec"):
