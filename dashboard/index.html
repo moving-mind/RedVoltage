@@ -110,6 +110,25 @@
                 <span class="panel-tag">ILLUSTRATIVE DEMO</span>
               </div>
               <div id="cesiumContainer"></div>
+              <div class="simulation-controls">
+  <button id="playSimulation" class="primary-button">PLAY</button>
+  <button id="resetSimulation" class="text-button">RESET</button>
+
+  <div class="timeline-container">
+    <span id="simulationTime">00:00:00</span>
+    <input
+      type="range"
+      id="simulationTimeline"
+      min="0"
+      max="100"
+      value="0"
+      disabled
+    />
+    <span id="simulationDuration">--:--:--</span>
+  </div>
+
+  <span id="simulationMode" class="panel-tag">DEMO MODE</span>
+</div>
               <div class="globe-footer"><span>● Bengaluru Ground Station</span><span>Orbit paths: illustrative until SGP4 feed integration</span></div>
             </article>
             <article class="panel objects-panel">
