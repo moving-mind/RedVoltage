@@ -2,9 +2,30 @@ import numpy as np
 import pandas as pd
 
 
-def calculate_closest_approach(r_a, v_a, r_b, v_b, interval_sec=30.0):
-    relative_position = np.asarray(r_a) - np.asarray(r_b)
-    relative_velocity = np.asarray(v_a) - np.asarray(v_b)
+def calculate_closest_approach(
+    r_a, v_a, r_b, v_b, interval_sec=30.0
+):
+    """
+    Estimate closest approach using constant relative velocity.
+
+    This is a linear approximation over interval_sec.
+    It does not model orbital curvature or perturbations.
+    """
+
+    if not np.isfinite(interval_sec) or interval_sec <= 0:
+        raise ValueError("interval_sec must be positive and finite")
+
+    relative_position = np.asarray(r_a, dtype=float) - np.asarray(r_b, dtype=float)
+    relative_velocity = np.asarray(v_a, dtype=float) - np.asarray(v_b, dtype=float)
+
+    if relative_position.shape != (3,) or relative_velocity.shape != (3,):
+        raise ValueError("Position and velocity vectors must have 3 elements")
+
+    if not np.isfinite(relative_position).all():
+        raise ValueError("Position vectors must contain only finite values")
+
+    if not np.isfinite(relative_velocity).all():
+        raise ValueError("Velocity vectors must contain only finite values")
 
     velocity_squared = np.dot(relative_velocity, relative_velocity)
 
@@ -23,7 +44,34 @@ def calculate_closest_approach(r_a, v_a, r_b, v_b, interval_sec=30.0):
     return dt, miss_distance, relative_speed
 
 
-def screen_conjunctions(states, interval_sec=30.0):
+def screen_conjunctions(
+    states,
+    interval_sec=30.0,
+    miss_distance_threshold_km=10.0
+):
+    """
+    Screen object pairs for potential conjunctions.
+
+    Only pairs whose estimated miss distance is within the
+    configurable threshold are returned.
+
+    Assumption: relative velocity remains constant during each
+    screening interval. This approximation is suitable for the
+    current MVP but does not account for orbital curvature,
+    gravity-related changes in velocity, or other perturbations.
+    """
+
+    if not np.isfinite(interval_sec) or interval_sec <= 0:
+        raise ValueError("interval_sec must be positive and finite")
+
+    if (
+        not np.isfinite(miss_distance_threshold_km)
+        or miss_distance_threshold_km <= 0
+    ):
+        raise ValueError(
+            "miss_distance_threshold_km must be positive and finite"
+        )
+
     required = [
         "t_sec", "object_id",
         "x_km", "y_km", "z_km",
@@ -35,8 +83,17 @@ def screen_conjunctions(states, interval_sec=30.0):
     if missing:
         raise ValueError(f"Missing columns: {sorted(missing)}")
 
-    if states[required].isnull().any().any():
-        raise ValueError("State data contains missing values")
+    numeric_columns = [
+        "t_sec", "x_km", "y_km", "z_km",
+        "vx_kms", "vy_kms", "vz_kms"
+    ]
+
+    numeric_data = states[numeric_columns].to_numpy(dtype=float)
+
+    if not np.isfinite(numeric_data).all():
+        raise ValueError(
+            "State data contains NaN or infinite values"
+        )
 
     results = []
 
@@ -56,13 +113,19 @@ def screen_conjunctions(states, interval_sec=30.0):
                     r_a, v_a, r_b, v_b, interval_sec
                 )
 
-                results.append({
-                    "t_sec": t_sec,
-                    "obj_a": a["object_id"],
-                    "obj_b": b["object_id"],
-                    "tca_sec": t_sec + dt,
-                    "miss_km_est": miss,
-                    "rel_speed_kms": speed
-                })
+                if miss <= miss_distance_threshold_km:
+                    results.append({
+                        "t_sec": t_sec,
+                        "obj_a": a["object_id"],
+                        "obj_b": b["object_id"],
+                        "tca_sec": t_sec + dt,
+                        "miss_km_est": miss,
+                        "rel_speed_kms": speed
+                    })
 
-    return pd.DataFrame(results)
+    columns = [
+        "t_sec", "obj_a", "obj_b",
+        "tca_sec", "miss_km_est", "rel_speed_kms"
+    ]
+
+    return pd.DataFrame(results, columns=columns)
