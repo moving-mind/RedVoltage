@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import config
 
 
 def calculate_closest_approach(
@@ -47,7 +48,7 @@ def calculate_closest_approach(
 def screen_conjunctions(
     states,
     interval_sec=30.0,
-    miss_distance_threshold_km=10.0
+    miss_distance_threshold_km=None
 ):
     """
     Screen object pairs for potential conjunctions.
@@ -63,6 +64,9 @@ def screen_conjunctions(
 
     if not np.isfinite(interval_sec) or interval_sec <= 0:
         raise ValueError("interval_sec must be positive and finite")
+
+    if miss_distance_threshold_km is None:
+        miss_distance_threshold_km = config.CONJUNCTION_THRESHOLD_KM
 
     if (
         not np.isfinite(miss_distance_threshold_km)
