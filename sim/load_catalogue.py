@@ -116,10 +116,12 @@ def download_raw_catalogues(raw_dir: Path = config.RAW_DIR, force: bool = False)
     satcat_path = raw_dir / "satcat.csv"
     if celestrak_reachable and _download_once(config.CELESTRAK_SATCAT_URL, satcat_path, force=force, connect_timeout=6):
         saved["satcat"] = satcat_path
-    else:
+    elif config.SATNOGS_CATALOG_FALLBACK_URL:
         satnogs_path = raw_dir / "satnogs.json"
         if _download_once(config.SATNOGS_CATALOG_FALLBACK_URL, satnogs_path, force=force):
             saved["satnogs"] = satnogs_path
+    else:
+        print("[INFO] SatNOGS fallback disabled in config.")
 
     # Federation 2: Space Weather (primary: CelesTrak SW-Last5Years.csv; fallback: official NOAA SWPC)
     sw_path = raw_dir / "space_weather.csv"

@@ -3,13 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b12" />
   <title>RedVoltage | Space Domain Awareness</title>
 </head>
-
 <body>
   <div class="dashboard">
-
-    <!-- HEADER -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-icon">RV</span>
@@ -18,188 +16,187 @@
           <p>SPACE DOMAIN AWARENESS</p>
         </div>
       </div>
-
       <div class="system-status">
-        <span class="status-dot"></span>
-        SYSTEM OPERATIONAL
+        <span class="status-dot" id="systemStatusDot"></span>
+        <span id="systemStatusText">CONNECTING TO BACKEND</span>
       </div>
     </header>
 
-    <!-- MAIN CONTENT -->
     <main class="main-layout">
-
-      <!-- LEFT SIDEBAR -->
       <aside class="sidebar">
-
         <h3>MISSION CONTROL</h3>
+        <button class="nav-item active" data-page="overviewPage">◉ <span>Overview</span></button>
+        <button class="nav-item" data-page="trackingPage">◇ <span>Satellite Tracking</span></button>
+        <button class="nav-item" data-page="riskPage">⚠ <span>Risk Alerts</span></button>
+        <button class="nav-item" data-page="anomalyPage">⌁ <span>Anomaly Detection</span></button>
+        <button class="nav-item" data-page="schedulePage">▦ <span>Sensor Scheduling</span></button>
 
-        <div class="nav-item active" data-target="overviewSection">&#9673; Overview</div>
-        <div class="nav-item" data-target="trackingSection">&#9674; Satellite Tracking</div>
-        <div class="nav-item" data-target="riskSection">&#9888; Risk Alerts</div>
-        <div class="nav-item" data-target="anomalySection">&#8984; Anomaly Detection</div>
-        <div class="nav-item" data-target="scheduleSection">&#9677; Sensor Scheduling</div>
-
-        <div class="sidebar-section">
+        <div class="sidebar-section" id="globalFilters">
           <h3>OBJECT FILTERS</h3>
-
-          <label>
-            <input type="checkbox" id="filterAll" checked />
-            All Objects
-          </label>
-
-          <label>
-            <input type="checkbox" id="filterStarlink" checked />
-            Starlink
-          </label>
-
-          <label>
-            <input type="checkbox" id="filterDebris" checked />
-            Debris
-          </label>
-
-          <label>
-            <input type="checkbox" id="filterOther" checked />
-            Other Satellites
-          </label>
+          <label><input type="checkbox" id="filterAll" checked /> All Objects</label>
+          <label><input type="checkbox" id="filterStarlink" checked /> Starlink</label>
+          <label><input type="checkbox" id="filterDebris" checked /> Debris</label>
+          <label><input type="checkbox" id="filterOther" checked /> Other Satellites</label>
         </div>
 
-        <div class="sidebar-footer">
-          REDVOLTAGE v0.1<br />
-          DEVELOPMENT BUILD
-        </div>
-
+        <div class="sidebar-footer">REDVOLTAGE v0.2<br />DEVELOPMENT BUILD</div>
       </aside>
 
-      <!-- DASHBOARD CONTENT -->
-      <section class="workspace" id="overviewSection">
-
-        <div class="page-heading">
-          <div>
-            <h2>SPACE SITUATIONAL AWARENESS</h2>
-            <p>Catalogue-driven orbital monitoring and risk assessment</p>
+      <section class="workspace">
+        <!-- OVERVIEW -->
+        <section class="page active" id="overviewPage">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">MISSION SUMMARY</p>
+              <h2>SPACE SITUATIONAL AWARENESS</h2>
+              <p>Catalogue-driven orbital monitoring and risk assessment</p>
+            </div>
+            <button class="primary-button" data-open-page="trackingPage">OPEN TRACKING VIEW ↗</button>
           </div>
 
-          <div class="live-tag" id="trackingViewButton" role="button" tabindex="0">&#9678; TRACKING VIEW</div>
-        </div>
-
-        <!-- METRIC CARDS -->
-        <section class="metrics-grid">
-
-          <div class="metric-card">
-            <p>TRACKED OBJECTS</p>
-            <h2 id="objectCount">--</h2>
-            <span>Catalogue objects</span>
+          <div class="metrics-grid">
+            <article class="metric-card">
+              <p>TRACKED OBJECTS</p><h2 id="objectCount">--</h2><span>Objects in loaded catalogue</span>
+            </article>
+            <article class="metric-card">
+              <p>ACTIVE ALERTS</p><h2 id="alertCount">--</h2><span>From risk pipeline output</span>
+            </article>
+            <article class="metric-card">
+              <p>ANOMALIES</p><h2 id="anomalyCount">--</h2><span>From intelligence pipeline</span>
+            </article>
+            <article class="metric-card">
+              <p>BACKEND STATUS</p><h2 class="operational" id="backendMetric">CHECKING</h2><span id="backendDetail">Waiting for API response</span>
+            </article>
           </div>
 
-          <div class="metric-card">
-            <p>ACTIVE ALERTS</p>
-            <h2 id="alertCount">--</h2>
-            <span>Awaiting pipeline data</span>
-          </div>
-
-          <div class="metric-card">
-            <p>ANOMALIES</p>
-            <h2 id="anomalyCount">--</h2>
-            <span>Awaiting pipeline data</span>
-          </div>
-
-          <div class="metric-card">
-            <p>SYSTEM STATUS</p>
-            <h2 class="operational">ONLINE</h2>
-            <span>Backend connection</span>
-          </div>
-
-        </section>
-
-        <!-- GLOBE AND OBJECT LIST -->
-        <section class="content-grid">
-
-          <div class="panel globe-panel" id="trackingSection">
-
-            <div class="panel-heading">
-              <div>
-                <h3>3D ORBITAL VIEW</h3>
-                <p>Satellite and debris visualization</p>
+          <div class="overview-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div><h3>PLATFORM STATUS</h3><p>Current data availability</p></div>
+                <span class="panel-tag" id="dataModeTag">CHECKING</span>
               </div>
-
-              <span class="panel-tag">CESIUM ENGINE</span>
-            </div>
-
-            <div id="cesiumContainer"></div>
-
-            <div class="globe-footer">
-              <span>● Bengaluru Ground Station</span>
-              <span>Orbital data: Awaiting pipeline</span>
-            </div>
-
-          </div>
-
-          <div class="panel objects-panel">
-
-            <div class="panel-heading">
-              <div>
-                <h3>OBJECT CATALOGUE</h3>
-                <p>Currently available objects</p>
+              <div class="status-list">
+                <div><span>Object catalogue</span><strong id="catalogueStatus">Checking…</strong></div>
+                <div><span>Conjunction / alert data</span><strong id="riskStatus">Checking…</strong></div>
+                <div><span>Anomaly output</span><strong id="anomalyStatus">Checking…</strong></div>
+                <div><span>Sensor schedule</span><strong id="scheduleStatus">Checking…</strong></div>
               </div>
-            </div>
-
-            <div id="objectList">
-              <p class="empty-state">Loading catalogue...</p>
-            </div>
-
+            </article>
+            <article class="panel">
+              <div class="panel-heading">
+                <div><h3>RECENT RISK ALERTS</h3><p>Latest available pipeline results</p></div>
+                <button class="text-button" data-open-page="riskPage">VIEW ALL →</button>
+              </div>
+              <div id="overviewAlerts" class="table-wrap"><div class="empty-state">Loading alert data…</div></div>
+            </article>
           </div>
 
+          <article class="panel overview-note">
+            <div class="panel-heading"><div><h3>DATA INTEGRITY NOTE</h3><p>How to interpret this demonstration</p></div><span class="panel-tag">TRANSPARENCY</span></div>
+            <p>Satellite positions shown in the current demo globe are illustrative until the simulation team's propagated catalogue feed is integrated. Sensor observations are simulated. Dashboard values are populated only from API responses; unavailable pipeline outputs are shown as pending rather than fabricated.</p>
+          </article>
         </section>
 
-        <!-- LOWER PANELS -->
-        <section class="lower-grid">
-
-          <div class="panel">
-            <div class="panel-heading">
-              <h3>RISK ALERTS</h3>
-              <span class="panel-tag">PENDING DATA</span>
-            </div>
-
-            <div id="riskSection"></div>
-            <div id="alertList" class="empty-state">
-              Awaiting conjunction and alert data.
-            </div>
+        <!-- TRACKING -->
+        <section class="page" id="trackingPage">
+          <div class="page-heading">
+            <div><p class="eyebrow">ORBITAL VISUALIZATION</p><h2>SATELLITE TRACKING</h2><p>Explore catalogue objects and their current visualization</p></div>
+            <span class="page-badge">CESIUM 3D ENGINE</span>
           </div>
+          <div class="tracking-layout">
+            <article class="panel globe-panel">
+              <div class="panel-heading">
+                <div><h3>3D ORBITAL VIEW</h3><p>Satellite and debris visualization</p></div>
+                <span class="panel-tag">ILLUSTRATIVE DEMO</span>
+              </div>
+              <div id="cesiumContainer"></div>
+              <div class="simulation-controls">
+  <button id="playSimulation" class="primary-button">PLAY</button>
+  <button id="resetSimulation" class="text-button">RESET</button>
 
-          <div class="panel">
-            <div class="panel-heading">
-              <h3>ANOMALY MONITOR</h3>
-              <span class="panel-tag">PENDING DATA</span>
-            </div>
-
-            <div id="anomalySection"></div>
-            <div id="anomalyList" class="empty-state">
-              Awaiting anomaly detection output.
-            </div>
-          </div>
-
-        </section>
-
-        <section class="panel" id="scheduleSection" style="margin-top: 20px;">
-          <div class="panel-heading">
-            <h3>SENSOR SCHEDULING</h3>
-            <span class="panel-tag">AWAITING PIPELINE DATA</span>
-          </div>
-          <div class="empty-state">
-            LiDAR observation schedule will appear here when the scheduling pipeline is connected.
-          </div>
-        </section>
-        <footer class="footer">
-          REDVOLTAGE SPACE DOMAIN AWARENESS PLATFORM
-          <span>BUILT FOR CODERED '26</span>
-        </footer>
-
-      </section>
-
-    </main>
-
+  <div class="timeline-container">
+    <span id="simulationTime">00:00:00</span>
+    <input
+      type="range"
+      id="simulationTimeline"
+      min="0"
+      max="100"
+      value="0"
+      disabled
+    />
+    <span id="simulationDuration">--:--:--</span>
   </div>
 
+  <span id="simulationMode" class="panel-tag">DEMO MODE</span>
+</div>
+              <div class="globe-footer"><span>● Bengaluru Ground Station</span><span>Orbit paths: illustrative until SGP4 feed integration</span></div>
+            </article>
+            <article class="panel objects-panel">
+              <div class="panel-heading"><div><h3>OBJECT CATALOGUE</h3><p id="objectListSubtitle">Currently available objects</p></div></div>
+              <div id="objectList"><div class="empty-state">Loading catalogue…</div></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- RISK -->
+        <section class="page" id="riskPage">
+          <div class="page-heading">
+            <div><p class="eyebrow">CONJUNCTION ASSESSMENT</p><h2>RISK ALERTS</h2><p>Review detected conjunction risks and their available evidence</p></div>
+          </div>
+          <div class="metrics-grid compact-metrics">
+            <article class="metric-card"><p>TOTAL ALERTS</p><h2 id="riskTotal">--</h2><span>Loaded from API</span></article>
+            <article class="metric-card"><p>HIGH PRIORITY</p><h2 id="riskHigh">--</h2><span>Based on available risk labels</span></article>
+            <article class="metric-card"><p>MEDIUM PRIORITY</p><h2 id="riskMedium">--</h2><span>Based on available risk labels</span></article>
+            <article class="metric-card"><p>LOW / OTHER</p><h2 id="riskLow">--</h2><span>Based on available risk labels</span></article>
+          </div>
+          <article class="panel">
+            <div class="panel-heading"><div><h3>CONJUNCTION & ALERT REGISTER</h3><p>Rows are populated from /api/alerts</p></div><button class="text-button" id="refreshRisk">↻ REFRESH</button></div>
+            <div id="riskTable" class="table-wrap"><div class="empty-state">Loading risk data…</div></div>
+          </article>
+          <article class="panel detail-panel" id="riskExplanation">
+            <div class="panel-heading"><div><h3>ALERT EXPLANATION</h3><p>Select an alert to request its explanation</p></div></div>
+            <div class="empty-state">No alert selected.</div>
+          </article>
+        </section>
+
+        <!-- ANOMALY -->
+        <section class="page" id="anomalyPage">
+          <div class="page-heading">
+            <div><p class="eyebrow">INTELLIGENCE & EVALUATION</p><h2>ANOMALY DETECTION</h2><p>Inspect anomaly records returned by the intelligence pipeline</p></div>
+          </div>
+          <div class="metrics-grid compact-metrics">
+            <article class="metric-card"><p>ANOMALY RECORDS</p><h2 id="anomalyTotal">--</h2><span>Loaded from API</span></article>
+            <article class="metric-card"><p>HIGH SEVERITY</p><h2 id="anomalyHigh">--</h2><span>Based on available labels</span></article>
+            <article class="metric-card"><p>OBJECTS AFFECTED</p><h2 id="anomalyAffected">--</h2><span>Unique object identifiers</span></article>
+            <article class="metric-card"><p>DATA SOURCE</p><h2 class="small-metric">API</h2><span>/api/anomalies</span></article>
+          </div>
+          <article class="panel">
+            <div class="panel-heading"><div><h3>ANOMALY REGISTER</h3><p>Detected events and supporting fields</p></div><button class="text-button" id="refreshAnomalies">↻ REFRESH</button></div>
+            <div id="anomalyTable" class="table-wrap"><div class="empty-state">Loading anomaly data…</div></div>
+          </article>
+        </section>
+
+        <!-- SCHEDULING -->
+        <section class="page" id="schedulePage">
+          <div class="page-heading">
+            <div><p class="eyebrow">SENSOR TASKING</p><h2>SENSOR SCHEDULING</h2><p>Review available observation opportunities and task priorities</p></div>
+          </div>
+          <div class="metrics-grid compact-metrics">
+            <article class="metric-card"><p>SCHEDULED TASKS</p><h2 id="scheduleTotal">--</h2><span>Loaded from API</span></article>
+            <article class="metric-card"><p>SENSOR TYPES</p><h2 id="sensorTypes">--</h2><span>Unique types in schedule</span></article>
+            <article class="metric-card"><p>GROUND STATIONS</p><h2 id="stationCount">--</h2><span>Unique stations in schedule</span></article>
+            <article class="metric-card"><p>DATA SOURCE</p><h2 class="small-metric">API</h2><span>/api/schedule</span></article>
+          </div>
+          <article class="panel">
+            <div class="panel-heading"><div><h3>OBSERVATION TASK QUEUE</h3><p>LiDAR and other sensor opportunities, when available</p></div><button class="text-button" id="refreshSchedule">↻ REFRESH</button></div>
+            <div id="scheduleTable" class="table-wrap"><div class="empty-state">Loading schedule…</div></div>
+          </article>
+        </section>
+
+        <footer class="footer">REDVOLTAGE SPACE DOMAIN AWARENESS PLATFORM <span>BUILT FOR CODERED '26</span></footer>
+      </section>
+    </main>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
