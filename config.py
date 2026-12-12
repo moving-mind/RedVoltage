@@ -107,7 +107,7 @@ CELESTRAK_GP_GROUPS = {
 
 CELESTRAK_MIRROR_GP_GROUPS = {}
 
-CELESTRAK_SATCAT_URL = "https://celestrak.org/pub/satcat.csv"
+CELESTRAK_SATCAT_URL = "https://celestrak.org/satcat/records.php?FORMAT=CSV"
 
 SATNOGS_CATALOG_FALLBACK_URL = None
 
