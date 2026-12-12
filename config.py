@@ -8,6 +8,7 @@ from pathlib import Path
 # --------------------------------------------------
 
 ROOT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = ROOT_DIR
 
 DATA_DIR = ROOT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
@@ -90,3 +91,28 @@ SENSORS = {
         "missed_return_rate": 0.10,
     },
 }
+
+# --------------------------------------------------
+# PUBLIC CATALOGUE AND SPACE-WEATHER SOURCES (ROLE A)
+# --------------------------------------------------
+
+CELESTRAK_GP_GROUPS = {
+    "stations": "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json",
+    "starlink": "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json",
+    "cosmos-2251-debris": "https://celestrak.org/NORAD/elements/gp.php?GROUP=cosmos-2251-debris&FORMAT=json",
+    "iridium-33-debris": "https://celestrak.org/NORAD/elements/gp.php?GROUP=iridium-33-debris&FORMAT=json",
+    "fengyun-1c-debris": "https://celestrak.org/NORAD/elements/gp.php?GROUP=fengyun-1c-debris&FORMAT=json",
+    "active": "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=json",
+}
+
+CELESTRAK_MIRROR_GP_GROUPS = {}
+
+CELESTRAK_SATCAT_URL = "https://celestrak.org/pub/satcat.csv"
+
+SATNOGS_CATALOG_FALLBACK_URL = None
+
+CELESTRAK_SPACE_WEATHER_URL = "https://celestrak.org/SpaceData/SW-Last5Years.csv"
+
+NOAA_SWPC_SOLAR_URL = "https://services.swpc.noaa.gov/text/daily-solar-indices.txt"
+
+NOAA_SWPC_GEOMAG_URL = "https://services.swpc.noaa.gov/text/daily-geomagnetic-indices.txt"
