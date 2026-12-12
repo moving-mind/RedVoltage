@@ -256,8 +256,8 @@ def _select_fused_mode(tracks_df: pd.DataFrame, track_mode: str = "auto") -> str
 
 def _catalogue_model_sigma_km(t_sec: np.ndarray) -> np.ndarray:
     """Fallback Section 8 catalogue uncertainty curve (1.0 km -> 3.0 km over 24 h)."""
-    start_km = float(config.CATALOGUE_ERROR["start_error_km"])
-    end_km = float(config.CATALOGUE_ERROR["end_error_km"])
+    start_km = float(config.CATALOGUE_ERROR["start_sigma_km"])
+    end_km = float(config.CATALOGUE_ERROR["end_sigma_km"])
     horizon_s = float(config.CATALOGUE_ERROR["horizon_h"]) * 3600.0
     frac = np.clip(t_sec / max(horizon_s, 1.0), 0.0, None)
     return start_km + (end_km - start_km) * frac

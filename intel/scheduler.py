@@ -294,7 +294,7 @@ def _lookup_track_sigma(
     oid: int,
     t_sec: float,
     sigma_lookup: Dict[int, Tuple[np.ndarray, np.ndarray]],
-    default_sigma_km: float = float(config.CATALOGUE_ERROR["start_error_km"]),
+    default_sigma_km: float = float(config.CATALOGUE_ERROR["start_sigma_km"]),
 ) -> float:
     """Return the latest causal track sigma_km at or before `t_sec` (or earliest if t < t0)."""
     entry = sigma_lookup.get(oid)

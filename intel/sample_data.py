@@ -197,10 +197,10 @@ def _propagate_circular_orbits(
             # Catalogue prediction does NOT know about manoeuvres and has growing drift
             frac = t_sec / (24.0 * 3600.0)
             cat_err_km = (
-                config.CATALOGUE_ERROR["start_error_km"]
+                config.CATALOGUE_ERROR["start_sigma_km"]
                 + (
-                    config.CATALOGUE_ERROR["end_error_km"]
-                    - config.CATALOGUE_ERROR["start_error_km"]
+                    config.CATALOGUE_ERROR["end_sigma_km"]
+                    - config.CATALOGUE_ERROR["start_sigma_km"]
                 )
                 * frac
             )
@@ -362,10 +362,10 @@ def _build_tracks(
     cat_tracks = cat_df.copy()
     cat_tracks.insert(0, "mode", "CAT_ONLY")
     cat_tracks["sigma_km"] = (
-        config.CATALOGUE_ERROR["start_error_km"]
+        config.CATALOGUE_ERROR["start_sigma_km"]
         + (
-            config.CATALOGUE_ERROR["end_error_km"]
-            - config.CATALOGUE_ERROR["start_error_km"]
+            config.CATALOGUE_ERROR["end_sigma_km"]
+            - config.CATALOGUE_ERROR["start_sigma_km"]
         )
         * (cat_tracks["t_sec"] / (24.0 * 3600.0))
     )
