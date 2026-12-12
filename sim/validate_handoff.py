@@ -249,7 +249,7 @@ def run_handoff_validation(data_dir: Path, mode: str = "full", step_s: int = con
     for gobj in globe["objects"]:
         arr = np.asarray(gobj["samples"], dtype=np.float64)
         ts, lons, lats, alts = arr[:, 0], arr[:, 1], arr[:, 2], arr[:, 3]
-        if len(ts) > 1 and not np.all(np.diff(ts) == config.GLOBE_STEP_S):
+        if len(ts) > 1 and not np.all(np.diff(ts) == 60):
             bad_cadence += 1
         if np.any((lons < -180.0) | (lons > 180.0) | (lats < -90.0) | (lats > 90.0) | (alts < 150.0) | (alts > 2000.0)):
             bad_geo += 1
@@ -258,7 +258,7 @@ def run_handoff_validation(data_dir: Path, mode: str = "full", step_s: int = con
     else:
         print(
             f"[OK] Person D smoke test: globe_feed.json ({len(globe['objects'])} objects, "
-            f"{config.GLOBE_STEP_S}s cadence, all lon/lat/alt strictly inside WGS-84 LEO bounds)"
+            f"{60}s cadence, all lon/lat/alt strictly inside WGS-84 LEO bounds)"
         )
 
     # -----------------------------------------------------------------------
@@ -276,7 +276,7 @@ def run_handoff_validation(data_dir: Path, mode: str = "full", step_s: int = con
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Deep read-only Person A handoff validation.")
-    parser.add_argument("--data-dir", type=Path, default=config.OUT_DIR, help="Dataset directory (e.g. data/sample, data/out, data/scaling_800)")
+    parser.add_argument("--data-dir", type=Path, default=Path("data/out"), help="Dataset directory (e.g. data/sample, data/out, data/scaling_800)")
     parser.add_argument("--mode", choices=["sample", "full"], default="full", help="Validation profile label")
     parser.add_argument("--step-s", type=int, default=config.STEP_S, help="Expected truth time step in seconds")
     args = parser.parse_args()
