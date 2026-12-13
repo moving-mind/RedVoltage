@@ -1,0 +1,16 @@
+{
+    "catalogue_records": 2823380,
+    "truth_records": 2823380,
+    "observation_records": 54752,
+    "accepted_observations": 41263,
+    "rejected_observations": 13489,
+    "fused_states": 2294,
+    "tracking_records": 5646760,
+    "rms_error_cat_only_km": 7.830971187012444,
+    "rms_error_fused_no_lidar_km": 7.8309439132042975,
+    "rms_improvement_km": 2.727380814615543e-05,
+    "rms_improvement_percent": 0.00034828129863877753,
+    "optical_supported_fused_states": 2294,
+    "accepted_observations_with_associations": 41263,
+    "rms_definition": "Square root of mean squared 3D position error in km"
+}
