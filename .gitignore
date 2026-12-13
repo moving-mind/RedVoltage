@@ -7,3 +7,9 @@ venv/
 __pycache__/
 *.pyc
 venv_py315/
+
+# Large project datasets and deliverables
+Role_A_Matching_980_Object_Data.zip
+Role_B_Conjunction_Deliverables.zip
+scaling_800.zip
+scaling_800/
