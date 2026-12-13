@@ -18,8 +18,9 @@ app.add_middleware(
 
 
 # Select the best available dataset
+# Select the best available dataset
 def data_dir():
-    for name in ("out", "sample", "mock"):
+    for name in ("scaling_800", "out_pipeline", "out", "sample", "mock"):
         folder = ROOT / "data" / name
 
         if (folder / "objects.csv").exists():
@@ -92,11 +93,21 @@ def globe():
 
 # 4. Get alerts with conjunction information
 @app.get("/api/alerts")
-def alerts(method: str | None = None):
-    _, folder = data_dir()
+def alerts(
+    method: str | None = None,
+    limit: int = 100,
+    offset: int = 0
+):
+    if limit < 1 or limit > 1000 or offset < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="limit must be 1-1000 and offset must be non-negative."
+        )
+    alert_folder = ROOT / "data" / "out_pipeline" / "intel_output"
+    conjunction_folder = ROOT / "data" / "out_pipeline" / "intel_input"
 
-    alert_df = read_csv_file(folder, "alerts.csv")
-    conjunction_df = read_csv_file(folder, "conjunctions.csv")
+    alert_df = read_csv_file(alert_folder, "alerts.csv")
+    conjunction_df = read_csv_file(conjunction_folder, "conjunctions.csv")
 
     required_alert_columns = [
         "alert_id", "conj_id", "method", "status",
@@ -137,9 +148,20 @@ def alerts(method: str | None = None):
     result = result.sort_values(
         by="risk_score",
         ascending=False
-    )
+        )
 
-    return result.fillna("").to_dict(orient="records")
+    result = result.fillna("")
+
+    total = len(result)
+    page = result.iloc[offset:offset + limit]
+    
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "count": len(page),
+        "alerts": page.to_dict(orient="records")
+    }
 
 
 # 5. Explain a particular alert

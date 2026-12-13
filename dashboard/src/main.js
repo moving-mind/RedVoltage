@@ -9,6 +9,7 @@ let viewer;
 let globeInitialized = false;
 let objectEntries = [];
 let objectsCache = [];
+let globeFeed = null;
 
 function setText(id, value) {
   const element = byId(id);
@@ -52,6 +53,7 @@ function showPage(pageId) {
     requestAnimationFrame(() => {
       if (!globeInitialized) initializeGlobe();
       if (viewer) {
+        setupSimulationControls();
         viewer.resize();
         viewer.scene.requestRender();
       }
@@ -74,43 +76,66 @@ function getObjectColor(group) {
   return Cesium.Color.LIME;
 }
 
-function createDemoOrbit(object, index) {
+function createActualOrbit(object) {
   const group = object.group || "OTHER";
   const color = getObjectColor(group);
-  const seed = Number(object.norad_id) || index * 137 + 100;
-  const baseLongitude = ((seed * 37) % 360) - 180;
-  const inclination = 20 + ((seed * 13) % 55);
-  const altitude = 400 + ((seed * 17) % 500);
-  const orbitPositions = [];
 
-  for (let i = 0; i <= 360; i += 2) {
-    const angle = Cesium.Math.toRadians(i);
-    const longitude = baseLongitude + i * 0.7;
-    const normalizedLongitude = ((longitude + 180) % 360 + 360) % 360 - 180;
-    orbitPositions.push(Cesium.Cartesian3.fromDegrees(
-      normalizedLongitude, inclination * Math.sin(angle), altitude * 1000
-    ));
+  const feedObject = globeFeed?.objects?.find(
+    (item) => String(item.id) === String(object.object_id)
+  );
+
+  if (!feedObject || !Array.isArray(feedObject.samples) || !feedObject.samples.length) {
+    console.warn(`No trajectory found for object ${object.object_id}`);
+    return null;
   }
 
-  const orbit = viewer.entities.add({
-    name: `${object.name || object.object_id} - ILLUSTRATIVE ORBIT`,
-    polyline: { positions: orbitPositions, width: 1.5, material: color.withAlpha(0.45) }
+  const position = new Cesium.SampledPositionProperty();
+  const orbitPositions = [];
+
+  const epoch = Cesium.JulianDate.fromIso8601(globeFeed.start_utc);
+
+  for (const sample of feedObject.samples) {
+    const [seconds, longitude, latitude, altitudeKm] = sample;
+
+    const time = Cesium.JulianDate.addSeconds(
+      epoch,
+      Number(seconds),
+      new Cesium.JulianDate()
+    );
+
+    const coordinates = Cesium.Cartesian3.fromDegrees(
+      Number(longitude),
+      Number(latitude),
+      Number(altitudeKm) * 1000
+    );
+
+    position.addSample(time, coordinates);
+    orbitPositions.push(coordinates);
+  }
+
+  position.setInterpolationOptions({
+    interpolationDegree: 1,
+    interpolationAlgorithm: Cesium.LinearApproximation
   });
 
-  const startTime = Cesium.JulianDate.now();
-  const position = new Cesium.CallbackProperty((time) => {
-    const elapsed = Cesium.JulianDate.secondsDifference(time, startTime);
-    const angle = Cesium.Math.toRadians((elapsed * 0.2 + seed * 11) % 360);
-    const longitude = baseLongitude + Cesium.Math.toDegrees(angle) * 0.7;
-    const normalizedLongitude = ((longitude + 180) % 360 + 360) % 360 - 180;
-    const latitude = inclination * Math.sin(angle);
-    return Cesium.Cartesian3.fromDegrees(normalizedLongitude, latitude, altitude * 1000);
-  }, false);
+  const orbit = viewer.entities.add({
+    name: `${object.name || object.object_id} - SIMULATED ORBIT`,
+    polyline: {
+      positions: orbitPositions,
+      width: 1.5,
+      material: color.withAlpha(0.45)
+    }
+  });
 
   const satellite = viewer.entities.add({
     name: object.name || object.object_id,
     position,
-    point: { pixelSize: 9, color, outlineColor: Cesium.Color.WHITE, outlineWidth: 1 },
+    point: {
+      pixelSize: 9,
+      color,
+      outlineColor: Cesium.Color.WHITE,
+      outlineWidth: 1
+    },
     label: {
       text: object.name || object.object_id || "Unknown object",
       font: "bold 13px sans-serif",
@@ -125,10 +150,10 @@ function createDemoOrbit(object, index) {
     description: `<b>Object:</b> ${escapeHtml(object.name || "Unknown")}<br>
       <b>NORAD ID:</b> ${escapeHtml(object.norad_id || "N/A")}<br>
       <b>Group:</b> ${escapeHtml(group)}<br>
-      <b>Position:</b> ILLUSTRATIVE DEMO<br>
-      <b>Altitude:</b> ${altitude} km<br><br>
-      These coordinates are illustrative, not propagated orbital positions.`
+      <b>Position:</b> SIMULATED TRAJECTORY<br>
+      <b>Samples:</b> ${feedObject.samples.length}`
   });
+
   return { satellite, orbit };
 }
 
@@ -179,10 +204,28 @@ function initializeGlobe() {
       }
     });
 
-    objectsCache.forEach((object, index) => addObjectToGlobe(object, index));
-    renderObjectList(objectsCache);
     setupFilters();
-    viewer.clock.multiplier = 5;
+    renderLimitedObjects();
+
+    if (globeFeed?.start_utc) {
+      const startTime = Cesium.JulianDate.fromIso8601(globeFeed.start_utc);
+      const lastSample = globeFeed.objects?.[0]?.samples?.at(-1);
+
+      if (lastSample) {
+        const endTime = Cesium.JulianDate.addSeconds(
+          startTime,
+          Number(lastSample[0]),
+          new Cesium.JulianDate()
+        );
+
+        viewer.clock.startTime = Cesium.JulianDate.clone(startTime);
+        viewer.clock.stopTime = Cesium.JulianDate.clone(endTime);
+        viewer.clock.currentTime = Cesium.JulianDate.clone(startTime);
+        viewer.clock.clockRange = Cesium.ClockRange.LOOP_STOP;
+      }
+    }
+
+    viewer.clock.multiplier = 60;
     viewer.clock.shouldAnimate = true;
     viewer.resize();
   } catch (error) {
@@ -191,14 +234,102 @@ function initializeGlobe() {
       '<div class="empty-state">The 3D globe could not initialize. Check the browser console.</div>';
   }
 }
+function formatSimulationTime(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
 
+  return [hours, minutes, secs]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+}
+
+function setupSimulationControls() {
+  if (!viewer || !globeFeed?.start_utc) return;
+
+  const playButton = byId("playSimulation");
+  const resetButton = byId("resetSimulation");
+  const timeline = byId("simulationTimeline");
+  const timeDisplay = byId("simulationTime");
+  const durationDisplay = byId("simulationDuration");
+
+  const startTime = viewer.clock.startTime;
+  const stopTime = viewer.clock.stopTime;
+
+  const duration = Cesium.JulianDate.secondsDifference(
+    stopTime,
+    startTime
+  );
+
+  if (duration <= 0) return;
+
+  timeline.min = 0;
+  timeline.max = duration;
+  timeline.value = 0;
+  timeline.disabled = false;
+
+  durationDisplay.textContent = formatSimulationTime(duration);
+
+  playButton.addEventListener("click", () => {
+    viewer.clock.shouldAnimate = !viewer.clock.shouldAnimate;
+    playButton.textContent = viewer.clock.shouldAnimate ? "PAUSE" : "PLAY";
+  });
+
+  resetButton.addEventListener("click", () => {
+    viewer.clock.shouldAnimate = false;
+    viewer.clock.currentTime = Cesium.JulianDate.clone(startTime);
+    playButton.textContent = "PLAY";
+    timeline.value = 0;
+  });
+
+  timeline.addEventListener("input", () => {
+    const seconds = Number(timeline.value);
+
+    viewer.clock.currentTime = Cesium.JulianDate.addSeconds(
+      startTime,
+      seconds,
+      new Cesium.JulianDate()
+    );
+
+    timeDisplay.textContent = formatSimulationTime(seconds);
+  });
+
+  viewer.clock.onTick.addEventListener(() => {
+    const elapsed = Cesium.JulianDate.secondsDifference(
+      viewer.clock.currentTime,
+      startTime
+    );
+
+    const current = Math.max(0, Math.min(duration, elapsed));
+
+    timeline.value = current;
+    timeDisplay.textContent = formatSimulationTime(current);
+
+    if (!viewer.clock.shouldAnimate) {
+      playButton.textContent = "PLAY";
+    }
+  });
+}
 function addObjectToGlobe(object, index) {
-  if (!viewer) return;
-  const visual = createDemoOrbit(object, index);
+  if (!viewer || !globeFeed) return;
+
+  const visual = createActualOrbit(object);
+
+  if (!visual) return;
+
   const group = String(object.group || "OTHER").toUpperCase();
+
   const category = group.includes("STARLINK") ? "starlink" :
     group.includes("DEBRIS") ? "debris" : "other";
-  objectEntries.push({ category, satellite: visual.satellite, orbit: visual.orbit, item: null });
+
+objectEntries.push({
+  objectId: String(object.object_id),
+  category,
+  satellite: visual.satellite,
+  orbit: visual.orbit,
+  item: null
+});
 }
 
 function focusObject(entry) {
@@ -244,6 +375,33 @@ function setupFilters() {
   [starlink, debris, other].forEach((input) => input.addEventListener("change", applyObjectFilters));
 }
 
+function renderLimitedObjects() {
+  const selector = byId("objectLimit");
+  const choice = selector?.value || "50";
+  const limit = choice === "all" ? objectsCache.length : Number(choice);
+  const selected = objectsCache.slice(0, limit);
+
+  if (viewer) {
+    objectEntries.forEach((entry) => {
+      viewer.entities.remove(entry.satellite);
+      viewer.entities.remove(entry.orbit);
+    });
+    objectEntries = [];
+    selected.forEach((object, index) => addObjectToGlobe(object, index));
+  }
+
+  renderObjectList(selected);
+  applyObjectFilters();
+  setText("objectListSubtitle", `Displaying ${selected.length} of ${objectsCache.length} objects`);
+}
+
+function setupObjectLimit() {
+  const selector = byId("objectLimit");
+  if (!selector || selector.dataset.bound) return;
+  selector.dataset.bound = "true";
+  selector.value = "50";
+  selector.addEventListener("change", renderLimitedObjects);
+}
 function renderObjectList(objects) {
   const list = byId("objectList");
   if (!list) return;
@@ -254,7 +412,9 @@ function renderObjectList(objects) {
   }
 
   objects.forEach((object, index) => {
-    const entry = objectEntries[index];
+     const entry = objectEntries.find(
+       (candidate) => candidate.objectId === String(object.object_id)
+     );
     const item = document.createElement("button");
     item.className = "object-item";
     item.type = "button";
@@ -267,7 +427,11 @@ function renderObjectList(objects) {
     item.append(name, details);
     item.addEventListener("click", () => {
       showPage("trackingPage");
-      requestAnimationFrame(() => focusObject(entry));
+      requestAnimationFrame(() => {
+        const currentEntry = objectEntries.find((candidate) => candidate.objectId === String(object.object_id));
+        if (currentEntry) focusObject(currentEntry);
+        else console.warn("No globe entity found for:", object.object_id);
+      });
     });
     list.appendChild(item);
     if (entry) entry.item = item;
@@ -277,18 +441,36 @@ function renderObjectList(objects) {
 
 async function loadObjects() {
   try {
-    const payload = await fetchJson("/objects");
-    objectsCache = normalizeRows(payload);
+    const [objectsPayload, feedPayload] = await Promise.all([
+      fetchJson("/objects"),
+      fetchJson("/globe")
+    ]);
+
+    objectsCache = normalizeRows(objectsPayload);
+    globeFeed = feedPayload;
+
+    if (!globeFeed || !Array.isArray(globeFeed.objects) || !globeFeed.start_utc) {
+      throw new Error("Invalid globe feed format.");
+    }
+
+    objectEntries = [];
+
     setText("objectCount", objectsCache.length);
     setText("catalogueStatus", `${objectsCache.length} objects loaded`);
-    if (viewer) objectsCache.forEach((object, index) => addObjectToGlobe(object, index));
-    renderObjectList(objectsCache);
+
     setupFilters();
+    renderLimitedObjects();
+
+    console.log(
+      `Loaded ${objectsCache.length} catalogue objects and ${globeFeed.objects.length} trajectory records.`
+    );
+
   } catch (error) {
-    console.error("Object loading failed:", error);
+    console.error("Object or globe feed loading failed:", error);
     setText("objectCount", "--");
     setText("catalogueStatus", "Unavailable");
-    byId("objectList").innerHTML = '<div class="empty-state">Backend unavailable. Start FastAPI and refresh.</div>';
+    byId("objectList").innerHTML =
+      '<div class="empty-state">Backend or simulation feed unavailable. Check FastAPI.</div>';
   }
 }
 
@@ -434,5 +616,33 @@ byId("refreshAnomalies").addEventListener("click", loadAnomalies);
 byId("refreshSchedule").addEventListener("click", loadSchedule);
 
 setupFilters();
+setupObjectLimit();
 await Promise.all([checkBackend(), loadObjects(), loadAlerts(), loadAnomalies(), loadSchedule()]);
 console.log("RedVoltage dashboard initialized.");
+setTimeout(() => {
+  console.log("REDVOLTAGE GLOBE CHECK", {
+    viewerExists: !!viewer,
+    globeInitialized,
+    totalEntities: viewer?.entities.values.length,
+    satelliteEntries: objectEntries.length,
+    firstSatellite: (() => {
+      const e = viewer?.entities.values.find(x => x.point);
+      if (!e) return "No point entity found";
+
+      const t = viewer.clock.currentTime;
+
+      return {
+        name: e.name,
+        entityVisible: e.show,
+        pointShow: e.point.show,
+        labelShow: e.label?.show,
+        positionAvailable: !!e.position?.getValue(t),
+        position: e.position?.getValue(t)
+      };
+      })(),
+    clockAnimating: viewer?.clock.shouldAnimate,
+    currentTime: viewer?.clock.currentTime
+      ? Cesium.JulianDate.toIso8601(viewer.clock.currentTime)
+      : null
+  });
+}, 5000);
