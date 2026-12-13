@@ -81,6 +81,7 @@ CONJUNCTIONS_REQUIRED_COLS = [
     "rel_speed_kms",
     "sigma_km",
     "p_within_1km",
+    "probability_status",
 ]
 
 TRACKS_MIN_COLS = ["mode", "t_sec", "object_id", "n_obs", "sensors"]
@@ -199,8 +200,21 @@ def validate_conjunctions_df(df: pd.DataFrame) -> pd.DataFrame:
         vals = out[col].to_numpy(dtype=float)
         if np.isinf(vals).any():
             raise ValueError(f"conjunctions.csv contains infinite values in '{col}'.")
-        if np.isnan(vals).all():
+        if col != "p_within_1km" and np.isnan(vals).all():
             raise ValueError(f"conjunctions.csv column '{col}' is entirely missing/NaN.")
+
+    out["probability_status"] = out["probability_status"].astype(str).str.strip().str.upper()
+    if not out["probability_status"].isin(["AVAILABLE", "UNAVAILABLE"]).all():
+        raise ValueError("probability_status must contain only AVAILABLE or UNAVAILABLE.")
+
+    available = out["probability_status"] == "AVAILABLE"
+    unavailable = out["probability_status"] == "UNAVAILABLE"
+    p_vals = out["p_within_1km"].to_numpy(dtype=float)
+
+    if not np.isfinite(p_vals[available]).all() or not out.loc[available, "p_within_1km"].between(0.0, 1.0).all():
+        raise ValueError("AVAILABLE probabilities must be finite and within [0, 1].")
+    if out.loc[unavailable, "p_within_1km"].notna().any():
+        raise ValueError("UNAVAILABLE probability rows must have null p_within_1km.")
 
     out["obj_a"] = out["obj_a"].astype(int)
     out["obj_b"] = out["obj_b"].astype(int)

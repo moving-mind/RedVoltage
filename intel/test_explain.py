@@ -38,6 +38,7 @@ def _make_sample_c4_tables() -> dict:
                 "rel_speed_kms": 11.4,
                 "sigma_km": 0.18,
                 "p_within_1km": 0.91,
+                "probability_status": "AVAILABLE",
             },
             {
                 "conj_id": "CONJ_WATCH",
@@ -50,6 +51,7 @@ def _make_sample_c4_tables() -> dict:
                 "rel_speed_kms": 9.8,
                 "sigma_km": 0.42,
                 "p_within_1km": 0.34,
+                "probability_status": "AVAILABLE",
             },
             {
                 "conj_id": "CONJ_DECOY",
@@ -62,6 +64,7 @@ def _make_sample_c4_tables() -> dict:
                 "rel_speed_kms": 12.1,
                 "sigma_km": 0.15,
                 "p_within_1km": 0.02,
+                "probability_status": "AVAILABLE",
             },
             {
                 "conj_id": "CONJ_CLEAR",
@@ -74,6 +77,7 @@ def _make_sample_c4_tables() -> dict:
                 "rel_speed_kms": 8.9,
                 "sigma_km": 1.20,
                 "p_within_1km": 0.00,
+                "probability_status": "AVAILABLE",
             },
         ]
     )
@@ -319,12 +323,13 @@ class TestC4EndToEndOnTempSample(unittest.TestCase):
 
     def test_c4_pipeline_on_repo_temp_sample(self) -> None:
         self.assertTrue(
-            (config.OUT_DIR / "alerts.csv").exists(),
-            "Run `python -m intel.alerts` before running C4 end-to-end test.",
+            (config.SAMPLE_DIR / "alerts.csv").exists(),
+            "Sample alerts.csv is required for the C4 sample end-to-end test.",
         )
         explanations, out_path, is_temp = explain.run_c4_pipeline(
             input_dir=config.SAMPLE_DIR,
             output_dir=config.OUT_DIR,
+            alerts_path=config.SAMPLE_DIR / "alerts.csv",
         )
         self.assertTrue(is_temp)
         self.assertTrue(out_path.exists())
@@ -350,12 +355,12 @@ class TestC4EndToEndOnTempSample(unittest.TestCase):
             explain.run_c4_pipeline(
                 input_dir=config.SAMPLE_DIR,
                 output_dir=p1,
-                alerts_path=config.OUT_DIR / "alerts.csv",
+                alerts_path=config.SAMPLE_DIR / "alerts.csv",
             )
             explain.run_c4_pipeline(
                 input_dir=config.SAMPLE_DIR,
                 output_dir=p2,
-                alerts_path=config.OUT_DIR / "alerts.csv",
+                alerts_path=config.SAMPLE_DIR / "alerts.csv",
             )
             self.assertEqual(
                 (p1 / "explanations.json").read_bytes(),

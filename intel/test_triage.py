@@ -85,6 +85,7 @@ def _make_synthetic_triage_dataset(
                         10.5,
                         sig_base,
                         round(p_est, 6),
+                        "AVAILABLE",
                     )
                 )
                 conj_idx += 1

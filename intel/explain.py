@@ -74,6 +74,7 @@ CONJUNCTIONS_REQUIRED_COLS = [
     "rel_speed_kms",
     "sigma_km",
     "p_within_1km",
+    "probability_status",
 ]
 
 TRACKS_MIN_COLS = ["mode", "t_sec", "object_id", "sigma_km", "n_obs", "sensors"]
@@ -82,7 +83,7 @@ SCHEDULE_MIN_COLS = ["slot_id", "t_sec", "object_id", "priority_score", "reason"
 LIDAR_CAND_MIN_COLS = ["slot_id", "t_sec", "object_id", "detected"]
 
 DEFAULT_EXPLAINED_STATUSES = ("ESCALATE", "WATCH", "DOWNGRADED")
-VALID_STATUSES = {"ESCALATE", "WATCH", "DOWNGRADED", "CLEAR"}
+VALID_STATUSES = {"ESCALATE", "WATCH", "DOWNGRADED", "CLEAR", "UNAVAILABLE"}
 VALID_METHODS = {"BASELINE_5KM", "PROB_RULE", "LEARNED"}
 
 SENSOR_CODE_LABELS = {
@@ -150,8 +151,17 @@ def validate_alerts_df(df: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"alerts.csv contains unknown status(es): {sorted(invalid_statuses)}")
 
     out["risk_score"] = pd.to_numeric(out["risk_score"], errors="coerce")
-    if out["risk_score"].isna().any() or not np.isfinite(out["risk_score"].to_numpy(dtype=float)).all():
-        raise ValueError("alerts.csv contains missing or non-finite risk_score values.")
+    unavailable = (
+        out["method"].eq("PROB_RULE")
+        & out["status"].eq("UNAVAILABLE")
+    )
+    if (out.loc[~unavailable, "risk_score"].isna().any()
+            or not np.isfinite(out.loc[~unavailable, "risk_score"].to_numpy(dtype=float)).all()):
+        raise ValueError("alerts.csv contains missing or non-finite risk_score values outside unavailable PROB_RULE rows.")
+    if out.loc[unavailable, "risk_score"].notna().any():
+        raise ValueError("UNAVAILABLE PROB_RULE rows must have null risk_score.")
+    if (out["status"].eq("UNAVAILABLE") & ~unavailable).any():
+        raise ValueError("UNAVAILABLE status is only valid for PROB_RULE.")
 
     out["first_flag_sec"] = pd.to_numeric(out["first_flag_sec"], errors="coerce")
     out["lead_time_min"] = pd.to_numeric(out["lead_time_min"], errors="coerce")
@@ -194,7 +204,6 @@ def validate_conjunctions_df(df: pd.DataFrame) -> pd.DataFrame:
         "miss_km_est",
         "rel_speed_kms",
         "sigma_km",
-        "p_within_1km",
     ):
         out[col] = pd.to_numeric(out[col], errors="coerce")
         if out[col].isna().any() or not np.isfinite(out[col].to_numpy(dtype=float)).all():
@@ -202,11 +211,25 @@ def validate_conjunctions_df(df: pd.DataFrame) -> pd.DataFrame:
                 f"conjunctions.csv contains missing or non-finite values in '{col}'."
             )
 
+    out["p_within_1km"] = pd.to_numeric(out["p_within_1km"], errors="coerce")
+    out["probability_status"] = out["probability_status"].astype(str).str.strip().str.upper()
+    if not out["probability_status"].isin({"AVAILABLE", "UNAVAILABLE"}).all():
+        raise ValueError("conjunctions.csv contains invalid probability_status.")
+    available = out["probability_status"].eq("AVAILABLE")
+    unavailable = out["probability_status"].eq("UNAVAILABLE")
+    if out.loc[available, "p_within_1km"].isna().any():
+        raise ValueError("AVAILABLE probability rows must contain p_within_1km.")
+    if out.loc[unavailable, "p_within_1km"].notna().any():
+        raise ValueError("UNAVAILABLE probability rows must have null p_within_1km.")
+    p_available = out.loc[available, "p_within_1km"].to_numpy(dtype=float)
+    if not np.isfinite(p_available).all():
+        raise ValueError("Available probabilities must be finite.")
+
     if (out["miss_km_est"] < 0.0).any():
         raise ValueError("conjunctions.csv contains negative miss_km_est values.")
     if (out["sigma_km"] <= 0.0).any():
         raise ValueError("conjunctions.csv contains non-positive sigma_km values.")
-    if ((out["p_within_1km"] < 0.0) | (out["p_within_1km"] > 1.0)).any():
+    if ((out.loc[available, "p_within_1km"] < 0.0) | (out.loc[available, "p_within_1km"] > 1.0)).any():
         raise ValueError("conjunctions.csv contains p_within_1km outside [0.0, 1.0].")
 
     out["obj_a"] = out["obj_a"].astype(int)
@@ -423,8 +446,8 @@ def _build_explanation_text(facts: Dict[str, object]) -> str:
     miss = float(facts["miss_km_est"])
     sigma = float(facts["sigma_km"])
     rel_speed = float(facts["rel_speed_kms"])
-    p_1km = float(facts["p_within_1km"])
-    risk_score = float(facts["risk_score"])
+    p_1km = facts["p_within_1km"]
+    risk_score = facts["risk_score"]
     baseline_km = float(config.BASELINE_RULE_KM)
     screen_km = float(config.SCREEN_RADIUS_KM)
 
@@ -443,6 +466,12 @@ def _build_explanation_text(facts: Dict[str, object]) -> str:
             f"ESCALATE alert (BASELINE_5KM, {mode}) between {obj_a_ref} and {obj_b_ref}: "
             f"Estimated miss distance {miss:.2f} km is below the {baseline_km:.1f} km "
             f"legacy distance threshold."
+        )
+    elif method == "PROB_RULE" and status == "UNAVAILABLE":
+        sentences.append(
+            f"UNAVAILABLE probability result ({method}, {mode}) between "
+            f"{obj_a_ref} and {obj_b_ref}: a validated collision probability "
+            "is not available, so no probability-based risk score was generated."
         )
     elif method == "PROB_RULE" and status == "ESCALATE":
         sentences.append(
@@ -466,10 +495,13 @@ def _build_explanation_text(facts: Dict[str, object]) -> str:
         )
 
     # 2. Estimated miss distance, uncertainty, relative speed, and probability
+    probability_text = (
+        f"{p_1km:.2f}" if p_1km is not None else "unavailable"
+    )
     sentences.append(
         f"Predicted miss {miss:.2f} km (combined uncertainty +/-{sigma:.2f} km, "
         f"relative speed {rel_speed:.2f} km/s). Probability the true miss is under "
-        f"{screen_km:.1f} km: {p_1km:.2f}."
+        f"{screen_km:.1f} km: {probability_text}."
     )
 
     # 3. Supporting sensor observations (honestly distinguishing measured vs unavailable)
@@ -666,8 +698,14 @@ def generate_explanations(
             "sigma_obj_a_km": sigma_obj_a,
             "sigma_obj_b_km": sigma_obj_b,
             "rel_speed_kms": round(float(crow["rel_speed_kms"]), 3),
-            "p_within_1km": round(float(crow["p_within_1km"]), 6),
-            "risk_score": round(float(arow["risk_score"]), 6),
+            "p_within_1km": (
+                round(float(crow["p_within_1km"]), 6)
+                if pd.notna(crow["p_within_1km"]) else None
+            ),
+            "risk_score": (
+                round(float(arow["risk_score"]), 6)
+                if pd.notna(arow["risk_score"]) else None
+            ),
             "first_flag_sec": first_flag_sec,
             "lead_time_min": lead_time_min,
             "sensors_available": sensors_available,
@@ -730,7 +768,13 @@ def run_sanity_checks(
         crow = conj_by_id[_normalize_scalar_id(arow["conj_id"])]
         assert np.isclose(float(facts["miss_km_est"]), float(crow["miss_km_est"]), atol=1e-4)
         assert np.isclose(float(facts["sigma_km"]), float(crow["sigma_km"]), atol=1e-4)
-        assert np.isclose(float(facts["p_within_1km"]), float(crow["p_within_1km"]), atol=1e-6)
+        fact_probability = facts["p_within_1km"]
+        source_probability = crow["p_within_1km"]
+        if pd.isna(source_probability):
+            assert fact_probability is None, "Unavailable probability must remain null in explanations."
+        else:
+            assert fact_probability is not None
+            assert np.isclose(float(fact_probability), float(source_probability), atol=1e-6)
         assert int(facts["obj_a"]) == int(crow["obj_a"])
         assert int(facts["obj_b"]) == int(crow["obj_b"])
     checks.append(

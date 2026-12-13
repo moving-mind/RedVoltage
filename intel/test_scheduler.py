@@ -73,6 +73,7 @@ class TestC3SchedulerLogic(unittest.TestCase):
                     "rel_speed_kms": 10.0,
                     "sigma_km": 0.2,
                     "p_within_1km": 0.8,
+                    "probability_status": "AVAILABLE",
                 },
                 {
                     "conj_id": "C_1",
@@ -85,6 +86,7 @@ class TestC3SchedulerLogic(unittest.TestCase):
                     "rel_speed_kms": 10.0,
                     "sigma_km": 0.5,
                     "p_within_1km": 0.5,
+                    "probability_status": "AVAILABLE",
                 },
             ],
         )
@@ -107,6 +109,37 @@ class TestC3SchedulerLogic(unittest.TestCase):
         self.assertAlmostEqual(float(sched.loc[2, "priority_score"]), 0.002, places=5)
         self.assertIn("SIGMA_ONLY", str(sched.loc[2, "reason"]))
 
+    def test_unavailable_probability_uses_sigma_fallback(self) -> None:
+        lc, conj, tracks = _make_mini_inputs(
+            slot_candidates={0: [0]},
+            obj_sigmas={0: 0.7},
+            conj_rows=[
+                {
+                    "conj_id": "C_UNAVAILABLE",
+                    "mode": "FUSED_NO_LIDAR",
+                    "decision_t_sec": 0.0,
+                    "obj_a": 0,
+                    "obj_b": 99,
+                    "tca_sec": 100.0,
+                    "miss_km_est": 0.6,
+                    "rel_speed_kms": 10.0,
+                    "sigma_km": 0.7,
+                    "p_within_1km": None,
+                    "probability_status": "UNAVAILABLE",
+                },
+            ],
+        )
+
+        sched = scheduler.schedule_greedy(
+            lc, conj, tracks,
+            small_sigma_weight=1e-3,
+            revisit_recovery_s=0.0,
+        )
+
+        self.assertEqual(int(sched.loc[0, "object_id"]), 0)
+        self.assertAlmostEqual(float(sched.loc[0, "priority_score"]), 0.0007, places=6)
+        self.assertIn("SIGMA_ONLY", str(sched.loc[0, "reason"]))
+
     def test_causality_ignores_future_decisions_and_past_tcas(self) -> None:
         # Conjunction for obj 0 is only active for decision_t=20 <= t <= tca=30
         lc, conj, tracks = _make_mini_inputs(
@@ -124,6 +157,7 @@ class TestC3SchedulerLogic(unittest.TestCase):
                     "rel_speed_kms": 10.0,
                     "sigma_km": 0.2,
                     "p_within_1km": 0.95,
+                    "probability_status": "AVAILABLE",
                 }
             ],
         )
@@ -153,6 +187,7 @@ class TestC3SchedulerLogic(unittest.TestCase):
                     "rel_speed_kms": 10.0,
                     "sigma_km": 0.2,
                     "p_within_1km": 0.95,
+                    "probability_status": "AVAILABLE",
                 }
             ],
         )

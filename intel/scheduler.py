@@ -79,6 +79,7 @@ CONJUNCTIONS_REQUIRED_COLS = [
     "rel_speed_kms",
     "sigma_km",
     "p_within_1km",
+    "probability_status",
 ]
 
 TRACKS_REQUIRED_COLS = [
@@ -236,17 +237,38 @@ def validate_conjunctions_df(df: Optional[pd.DataFrame]) -> pd.DataFrame:
     if (out["mode"].str.strip() == "").any():
         raise ValueError("conjunctions.csv contains blank/whitespace values in column 'mode'.")
 
-    for col in ["decision_t_sec", "obj_a", "obj_b", "tca_sec", "miss_km_est", "sigma_km", "p_within_1km"]:
+    for col in ["decision_t_sec", "obj_a", "obj_b", "tca_sec", "miss_km_est", "sigma_km"]:
         out[col] = pd.to_numeric(out[col], errors="coerce")
         if out[col].isna().any() or not np.isfinite(out[col].to_numpy(dtype=float)).all():
             raise ValueError(
                 f"conjunctions.csv contains missing or non-finite values in '{col}'."
             )
 
+    out["p_within_1km"] = pd.to_numeric(out["p_within_1km"], errors="coerce")
+    out["probability_status"] = out["probability_status"].astype("string").str.strip().str.upper()
+
+    if out["probability_status"].isna().any():
+        raise ValueError("conjunctions.csv contains missing probability_status values.")
+
+    valid_statuses = {"AVAILABLE", "UNAVAILABLE"}
+    if not set(out["probability_status"].unique()).issubset(valid_statuses):
+        raise ValueError("probability_status must be AVAILABLE or UNAVAILABLE.")
+
+    available = out["probability_status"] == "AVAILABLE"
+    unavailable = out["probability_status"] == "UNAVAILABLE"
+
+    if out.loc[available, "p_within_1km"].isna().any():
+        raise ValueError("AVAILABLE probability_status requires a non-null probability.")
+
+    available_probs = out.loc[available, "p_within_1km"].to_numpy(dtype=float)
+    if not np.isfinite(available_probs).all() or ((available_probs < 0.0) | (available_probs > 1.0)).any():
+        raise ValueError("AVAILABLE p_within_1km values must be finite and within [0.0, 1.0].")
+
+    if out.loc[unavailable, "p_within_1km"].notna().any():
+        raise ValueError("UNAVAILABLE probability_status requires a null probability.")
+
     if (out["sigma_km"] <= 0.0).any():
         raise ValueError("conjunctions.csv contains non-positive sigma_km values.")
-    if ((out["p_within_1km"] < 0.0) | (out["p_within_1km"] > 1.0)).any():
-        raise ValueError("conjunctions.csv contains p_within_1km outside [0.0, 1.0].")
 
     out["obj_a"] = out["obj_a"].astype(int)
     out["obj_b"] = out["obj_b"].astype(int)
@@ -325,7 +347,8 @@ def _build_conjunction_risk_index(
         pair_lo, pair_hi = (a, b) if a <= b else (b, a)
         tca_bucket = int(round(float(row.tca_sec) / 300.0))
         enc_key = (pair_lo, pair_hi, tca_bucket)
-        rec = (float(row.decision_t_sec), float(row.tca_sec), float(row.p_within_1km))
+        p_value = float(row.p_within_1km) if pd.notna(row.p_within_1km) else float("nan")
+        rec = (float(row.decision_t_sec), float(row.tca_sec), p_value)
         for oid in (a, b):
             index.setdefault(oid, {}).setdefault(enc_key, []).append(rec)
 
@@ -365,7 +388,7 @@ def _lookup_max_active_p(
             continue
         has_active = True
         p_latest = float(p_vals[pos])
-        if p_latest > max_p:
+        if np.isfinite(p_latest) and p_latest > max_p:
             max_p = p_latest
     return max_p, has_active
 
