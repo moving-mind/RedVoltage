@@ -9,3 +9,5 @@ __pycache__/
 venv_py315/
 
 .venv/
+.venv-check/
+data/scaling_800/
