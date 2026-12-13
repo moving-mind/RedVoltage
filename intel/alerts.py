@@ -2,7 +2,7 @@
 
 Reads:
     - conjunctions.csv (from Role B, or temporary sample in data/sample/)
-    - events.csv (from Role A, ONLY for truth-based scoring — NEVER for alert decisions)
+    - events.csv (from Role A, ONLY for truth-based scoring â€” NEVER for alert decisions)
 
 Writes:
     - data/out/alerts.csv with exact Section 9 DATA CONTRACT columns:
@@ -54,6 +54,7 @@ CONJUNCTIONS_REQUIRED_COLS = [
     "rel_speed_kms",
     "sigma_km",
     "p_within_1km",
+    "probability_status",
 ]
 
 EVENTS_REQUIRED_COLS = [
@@ -77,7 +78,7 @@ ALERTS_OUTPUT_COLS = [
 ]
 
 VALID_METHODS = {"BASELINE_5KM", "PROB_RULE", "LEARNED"}
-VALID_STATUSES = {"ESCALATE", "WATCH", "DOWNGRADED", "CLEAR"}
+VALID_STATUSES = {"ESCALATE", "WATCH", "DOWNGRADED", "CLEAR", "UNAVAILABLE"}
 
 # Default PROB_RULE thresholds (tunable via CLI / function arguments)
 DEFAULT_PROB_ESCALATE_THRESHOLD = 0.50
@@ -159,7 +160,6 @@ def validate_conjunctions_df(df: pd.DataFrame) -> pd.DataFrame:
         "miss_km_est",
         "rel_speed_kms",
         "sigma_km",
-        "p_within_1km",
     ]
     for col in numeric_cols:
         out[col] = pd.to_numeric(out[col], errors="coerce")
@@ -168,14 +168,33 @@ def validate_conjunctions_df(df: pd.DataFrame) -> pd.DataFrame:
                 f"conjunctions.csv contains missing or non-finite values in column '{col}'."
             )
 
+    out["p_within_1km"] = pd.to_numeric(out["p_within_1km"], errors="coerce")
+    if out["probability_status"].isna().any():
+        raise ValueError("probability_status cannot contain missing values.")
+    out["probability_status"] = out["probability_status"].astype(str).str.strip().str.upper()
+
+    if not out["probability_status"].isin({"AVAILABLE", "UNAVAILABLE"}).all():
+        raise ValueError("probability_status must be AVAILABLE or UNAVAILABLE.")
+
+    available = out["probability_status"] == "AVAILABLE"
+    unavailable = out["probability_status"] == "UNAVAILABLE"
+
+    if out.loc[available, "p_within_1km"].isna().any():
+        raise ValueError("AVAILABLE probability_status requires a valid p_within_1km.")
+    if out.loc[unavailable, "p_within_1km"].notna().any():
+        raise ValueError("UNAVAILABLE probability_status requires null p_within_1km.")
+
+    available_probs = out.loc[available, "p_within_1km"].to_numpy(dtype=float)
+    if not np.isfinite(available_probs).all():
+        raise ValueError("AVAILABLE p_within_1km values must be finite.")
+    if ((available_probs < 0.0) | (available_probs > 1.0)).any():
+        raise ValueError("p_within_1km must be within [0.0, 1.0].")
+
     if (out["miss_km_est"] < 0.0).any():
         raise ValueError("conjunctions.csv contains negative miss_km_est values.")
 
     if (out["sigma_km"] <= 0.0).any():
         raise ValueError("conjunctions.csv contains non-positive sigma_km values.")
-
-    if ((out["p_within_1km"] < 0.0) | (out["p_within_1km"] > 1.0)).any():
-        raise ValueError("conjunctions.csv contains p_within_1km outside [0.0, 1.0].")
 
     out["obj_a"] = out["obj_a"].astype(int)
     out["obj_b"] = out["obj_b"].astype(int)
@@ -309,17 +328,19 @@ def generate_alerts(
     # Method 2: PROB_RULE (probability-based uncertainty-aware screening)
     # ------------------------------------------------------------------
     p_vals = conj["p_within_1km"].to_numpy(dtype=float)
+    probability_available = conj["probability_status"].to_numpy() == "AVAILABLE"
     within_baseline = conj["miss_km_est"].to_numpy(dtype=float) < baseline_rule_km
 
-    prob_status = np.full(len(conj), "CLEAR", dtype=object)
-    # Baseline would alert (< 5 km) but collision probability is low -> DOWNGRADED
-    prob_status[within_baseline & (p_vals < prob_watch_threshold)] = "DOWNGRADED"
-    # Middle probability band -> WATCH
+    prob_status = np.full(len(conj), "UNAVAILABLE", dtype=object)
+    # Apply probability rules only where validated probabilities are available.
+    prob_status[probability_available] = "CLEAR"
+    prob_status[probability_available & within_baseline & (p_vals < prob_watch_threshold)] = "DOWNGRADED"
     prob_status[
-        (p_vals >= prob_watch_threshold) & (p_vals < prob_escalate_threshold)
+        probability_available
+        & (p_vals >= prob_watch_threshold)
+        & (p_vals < prob_escalate_threshold)
     ] = "WATCH"
-    # High probability -> ESCALATE
-    prob_status[p_vals >= prob_escalate_threshold] = "ESCALATE"
+    prob_status[probability_available & (p_vals >= prob_escalate_threshold)] = "ESCALATE"
 
     prob = pd.DataFrame(
         {
@@ -609,12 +630,42 @@ def run_sanity_checks(alerts_df: pd.DataFrame, conjunctions_df: pd.DataFrame) ->
     assert set(alerts_df["status"].unique()).issubset(VALID_STATUSES), (
         f"Unexpected statuses: {alerts_df['status'].unique()}"
     )
-    assert alerts_df["risk_score"].notna().all(), "risk_score must not contain NaN."
-    assert ((alerts_df["risk_score"] >= 0.0) & (alerts_df["risk_score"] <= 1.0)).all(), (
-        "risk_score must be within [0.0, 1.0]."
+    base_rows = alerts_df[alerts_df["method"] == "BASELINE_5KM"]
+    prob_rows = alerts_df[alerts_df["method"] == "PROB_RULE"]
+
+    assert base_rows["risk_score"].notna().all(), (
+        "BASELINE_5KM risk_score must never be null."
+    )
+    assert base_rows["risk_score"].between(0.0, 1.0).all(), (
+        "BASELINE_5KM risk_score must be within [0, 1]."
+    )
+
+    prob_check = prob_rows.merge(
+        conjunctions_df[["conj_id", "probability_status"]],
+        on="conj_id",
+        how="left",
+        validate="one_to_one",
+    )
+    unavailable = prob_check["probability_status"] == "UNAVAILABLE"
+    available = prob_check["probability_status"] == "AVAILABLE"
+
+    assert (prob_check.loc[unavailable, "status"] == "UNAVAILABLE").all(), (
+        "Unavailable probabilities must produce UNAVAILABLE PROB_RULE status."
+    )
+    assert prob_check.loc[unavailable, "risk_score"].isna().all(), (
+        "UNAVAILABLE PROB_RULE rows must have null risk_score."
+    )
+    assert prob_check.loc[available, "risk_score"].notna().all(), (
+        "AVAILABLE PROB_RULE rows must have a risk_score."
+    )
+    assert prob_check.loc[available, "risk_score"].between(0.0, 1.0).all(), (
+        "AVAILABLE PROB_RULE risk_score must be within [0, 1]."
+    )
+    assert not (alerts_df["status"].eq("UNAVAILABLE") & alerts_df["method"].ne("PROB_RULE")).any(), (
+        "UNAVAILABLE status is only valid for PROB_RULE."
     )
     checks.append(
-        "[PASS] Enum & score bounds check: valid methods, statuses, and risk_score in [0, 1]."
+        "[PASS] Enum & score bounds check: baseline scores valid; PROB_RULE unavailable scores remain null."
     )
 
     # Sanity check 3: Escalated alerts have valid first_flag_sec and non-negative lead_time_min
@@ -748,7 +799,7 @@ def main() -> None:
     if is_temp_sample:
         print("=" * 78)
         print("NOTICE: Running on TEMPORARY SAMPLE DATA (data/sample/) for development.")
-        print("These numbers are for code verification ONLY — NOT real evaluation results.")
+        print("These numbers are for code verification ONLY â€” NOT real evaluation results.")
         print("=" * 78)
 
     print(f"Wrote alerts.csv -> {alerts_path} ({len(alerts_df)} rows)")

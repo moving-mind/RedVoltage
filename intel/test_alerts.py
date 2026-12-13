@@ -159,6 +159,7 @@ class TestC1AlertsLogicAndErrors(unittest.TestCase):
                     "rel_speed_kms": 10.0,
                     "sigma_km": 0.35,
                     "p_within_1km": 0.35,  # WATCH
+                    "probability_status": "AVAILABLE",
                 },
                 {
                     "conj_id": 11,
@@ -171,6 +172,7 @@ class TestC1AlertsLogicAndErrors(unittest.TestCase):
                     "rel_speed_kms": 10.0,
                     "sigma_km": 0.15,
                     "p_within_1km": 0.92,  # ESCALATE -> first flag at 1800 -> lead_time=30 min
+                    "probability_status": "AVAILABLE",
                 },
                 {
                     "conj_id": 12,
@@ -183,6 +185,7 @@ class TestC1AlertsLogicAndErrors(unittest.TestCase):
                     "rel_speed_kms": 10.0,
                     "sigma_km": 0.08,
                     "p_within_1km": 0.99,  # ESCALATE -> shares first_flag_sec=1800
+                    "probability_status": "AVAILABLE",
                 },
                 # Encounter B (decoy): miss < 5 km, low probability -> DOWNGRADED
                 {
@@ -196,6 +199,7 @@ class TestC1AlertsLogicAndErrors(unittest.TestCase):
                     "rel_speed_kms": 11.5,
                     "sigma_km": 0.15,
                     "p_within_1km": 0.01,
+                    "probability_status": "AVAILABLE",
                 },
                 # Encounter C (safe): miss >= 5 km, low probability -> CLEAR
                 {
@@ -209,6 +213,7 @@ class TestC1AlertsLogicAndErrors(unittest.TestCase):
                     "rel_speed_kms": 9.2,
                     "sigma_km": 0.20,
                     "p_within_1km": 0.00,
+                    "probability_status": "AVAILABLE",
                 },
             ]
         )
@@ -473,6 +478,23 @@ class TestC1AlertsLogicAndErrors(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileNotFoundError):
                 alerts.run_c1_pipeline(input_dir=Path(tmp), output_dir=Path(tmp))
+
+
+    def test_unavailable_probability_keeps_baseline_working(self) -> None:
+        conj = self._tiny_conjunctions()
+        conj["p_within_1km"] = np.nan
+        conj["probability_status"] = "UNAVAILABLE"
+
+        out = alerts.generate_alerts(conj)
+        alerts.run_sanity_checks(out, conj)
+
+        prob = out[out["method"] == "PROB_RULE"]
+        baseline = out[out["method"] == "BASELINE_5KM"]
+
+        self.assertTrue(prob["status"].eq("UNAVAILABLE").all())
+        self.assertTrue(prob["risk_score"].isna().all())
+        self.assertTrue(baseline["risk_score"].notna().all())
+        self.assertEqual(baseline.loc[baseline["conj_id"] == 10, "status"].iloc[0], "ESCALATE")
 
 
 class TestEndToEndOnTempSample(unittest.TestCase):

@@ -499,6 +499,7 @@ def _build_conjunctions(
                         "rel_speed_kms": float(np.round(rel_speed, 3)),
                         "sigma_km": sigma_km,
                         "p_within_1km": p_within_1km,
+                        "probability_status": "AVAILABLE",
                     }
                 )
                 conj_id += 1
@@ -516,6 +517,7 @@ def _build_conjunctions(
             "rel_speed_kms",
             "sigma_km",
             "p_within_1km",
+            "probability_status",
         ],
     )
 
